@@ -1,0 +1,21 @@
+# Build
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.class
+*.log
+
+# Env and secrets (never commit)
+.env
+*.env.local
+
+# Data (optional; remove if you want to track sample docs)
+data/
+
+# OS
+.DS_Store
+Thumbs.db

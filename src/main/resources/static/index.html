@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Private Knowledge Q&A</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f0f12;
+            --surface: #18181c;
+            --border: #2a2a30;
+            --text: #e4e4e7;
+            --muted: #71717a;
+            --accent: #a78bfa;
+            --accent-dim: #7c3aed;
+            --user-bg: #2a2a30;
+            --assistant-bg: #1e1e24;
+            --danger: #f87171;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'DM Sans', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            line-height: 1.6;
+        }
+        .header {
+            flex-shrink: 0;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .header h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--text), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header-actions { display: flex; align-items: center; gap: 0.75rem; }
+        .docs-toggle {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+        .docs-toggle:hover { color: var(--text); border-color: var(--accent); }
+        .chat-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; max-width: 800px; margin: 0 auto; width: 100%; }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+        .message { display: flex; flex-direction: column; align-items: flex-start; }
+        .message.user { align-items: flex-end; }
+        .message .bubble {
+            max-width: 85%;
+            padding: 1rem 1.25rem;
+            border-radius: 16px;
+            font-size: 0.95rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .message.user .bubble { background: var(--user-bg); border: 1px solid var(--border); }
+        .message.assistant .bubble { background: var(--assistant-bg); border: 1px solid var(--border); }
+        .message .sources {
+            margin-top: 0.75rem;
+            width: 100%;
+            max-width: 85%;
+        }
+        .message .sources-title { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem; }
+        .message .source {
+            font-size: 0.8rem;
+            color: var(--muted);
+            padding: 0.5rem 0.75rem;
+            background: var(--bg);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 6px 6px 0;
+            margin-top: 0.35rem;
+        }
+        .message .source .doc-name { color: var(--accent); font-weight: 500; }
+        .chat-input-wrap {
+            flex-shrink: 0;
+            padding: 1rem 1.5rem 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+        .chat-input-row {
+            display: flex;
+            gap: 0.75rem;
+            align-items: flex-end;
+        }
+        .chat-input-row textarea {
+            flex: 1;
+            min-height: 48px;
+            max-height: 160px;
+            padding: 0.85rem 1rem;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--surface);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 1rem;
+            resize: none;
+        }
+        .chat-input-row textarea::placeholder { color: var(--muted); }
+        .chat-input-row textarea:focus { outline: none; border-color: var(--accent); }
+        .chat-input-row button {
+            padding: 0.85rem 1.5rem;
+            background: var(--accent);
+            color: var(--bg);
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            flex-shrink: 0;
+        }
+        .chat-input-row button:hover { background: var(--accent-dim); }
+        .chat-input-row button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .hint { font-size: 0.8rem; color: var(--muted); margin-top: 0.5rem; }
+        .error-msg { color: var(--danger); font-size: 0.9rem; padding: 0.5rem 0; }
+        .loading-msg .bubble { color: var(--muted); }
+        .panel {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 320px;
+            max-width: 90vw;
+            height: 100vh;
+            background: var(--surface);
+            border-left: 1px solid var(--border);
+            padding: 1.25rem;
+            overflow-y: auto;
+            transform: translateX(100%);
+            transition: transform 0.2s;
+            z-index: 100;
+        }
+        .panel.open { transform: translateX(0); }
+        .panel h2 { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+            text-align: center;
+            margin-bottom: 1rem;
+            cursor: pointer;
+        }
+        .upload-zone:hover { border-color: var(--accent); }
+        .upload-zone input { display: none; }
+        .upload-zone p { font-size: 0.85rem; color: var(--muted); }
+        .doc-list { list-style: none; }
+        .doc-list li {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            font-size: 0.9rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .doc-list li button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.8rem; }
+        .doc-list li button:hover { color: var(--danger); }
+        .empty-state {
+            text-align: center;
+            color: var(--muted);
+            padding: 2rem 1rem;
+            font-size: 0.95rem;
+        }
+        .empty-state p { margin-bottom: 0.5rem; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>Private Knowledge Q&A</h1>
+        <div class="header-actions">
+            <button type="button" class="docs-toggle" id="docsToggle">Documents</button>
+        </div>
+    </header>
+
+    <div class="panel" id="panel">
+        <h2>Upload</h2>
+        <div class="upload-zone" id="uploadZone">
+            <input type="file" id="fileInput" accept=".txt,.md,.text,.pdf">
+            <p>Drop or choose .txt, .md, .pdf</p>
+        </div>
+        <h2>Your documents</h2>
+        <ul class="doc-list" id="docList"></ul>
+    </div>
+
+    <div class="chat-wrap">
+        <div class="chat-messages" id="chatMessages">
+            <div class="empty-state" id="emptyState">
+                <p>Ask anything about your documents.</p>
+                <p class="hint">Upload files in Documents, then type a question below.</p>
+            </div>
+        </div>
+        <div class="chat-input-wrap">
+            <div class="chat-input-row">
+                <textarea id="questionInput" placeholder="Ask a question about your documents…" rows="1"></textarea>
+                <button type="button" id="sendBtn">Send</button>
+            </div>
+            <p class="hint">Answers are based only on the documents you upload. Add OPENAI_API_KEY for ChatGPT-style replies.</p>
+        </div>
+    </div>
+
+    <script>
+        const API = '/api';
+        const chatMessages = document.getElementById('chatMessages');
+        const emptyState = document.getElementById('emptyState');
+        const questionInput = document.getElementById('questionInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const fileInput = document.getElementById('fileInput');
+        const uploadZone = document.getElementById('uploadZone');
+        const docList = document.getElementById('docList');
+        const docsToggle = document.getElementById('docsToggle');
+        const panel = document.getElementById('panel');
+
+        docsToggle.addEventListener('click', () => panel.classList.toggle('open'));
+
+        function listDocs() {
+            fetch(API + '/documents').then(r => r.json()).then(docs => {
+                docList.innerHTML = '';
+                if (docs.length === 0) docList.innerHTML = '<li class="empty">No documents yet.</li>';
+                else docs.forEach(d => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span>${escapeHtml(d.name)}</span><button type="button" data-id="${escapeHtml(d.id)}">Delete</button>`;
+                    li.querySelector('button').addEventListener('click', () => {
+                        fetch(API + '/documents/' + encodeURIComponent(d.id), { method: 'DELETE' }).then(() => listDocs());
+                    });
+                    docList.appendChild(li);
+                });
+            });
+        }
+
+        function upload(file) {
+            if (!file || !file.name) return;
+            const fd = new FormData();
+            fd.append('file', file);
+            fetch(API + '/documents', { method: 'POST', body: fd }).then(() => listDocs());
+        }
+        uploadZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', () => { if (fileInput.files[0]) upload(fileInput.files[0]); fileInput.value = ''; });
+        uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.borderColor = 'var(--accent)'; });
+        uploadZone.addEventListener('dragleave', () => { uploadZone.style.borderColor = ''; });
+        uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.style.borderColor = ''; if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); });
+
+        function escapeHtml(s) {
+            if (s == null) return '';
+            const div = document.createElement('div');
+            div.textContent = s;
+            return div.innerHTML;
+        }
+
+        function addMessage(role, text, sources) {
+            if (emptyState) emptyState.remove();
+            const msg = document.createElement('div');
+            msg.className = 'message ' + role;
+            let html = '<div class="bubble">' + escapeHtml(text) + '</div>';
+            if (sources && sources.length > 0) {
+                html += '<div class="sources"><div class="sources-title">Sources</div>';
+                sources.forEach(s => {
+                    html += '<div class="source"><span class="doc-name">' + escapeHtml(s.documentName) + '</span><br>' + escapeHtml(s.excerpt) + '</div>';
+                });
+                html += '</div>';
+            }
+            msg.innerHTML = html;
+            chatMessages.appendChild(msg);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            return msg;
+        }
+
+        function addLoading() {
+            const msg = document.createElement('div');
+            msg.className = 'message assistant loading-msg';
+            msg.innerHTML = '<div class="bubble">Thinking…</div>';
+            chatMessages.appendChild(msg);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            return msg;
+        }
+
+        function send() {
+            const q = questionInput.value?.trim();
+            if (!q) return;
+            questionInput.value = '';
+            addMessage('user', q);
+            const loading = addLoading();
+            sendBtn.disabled = true;
+            fetch(API + '/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: q })
+            })
+                .then(r => r.json())
+                .then(data => {
+                    loading.remove();
+                    addMessage('assistant', data.answer || '', data.sources || []);
+                })
+                .catch(() => {
+                    loading.remove();
+                    addMessage('assistant', 'Sorry, something went wrong. Try again.');
+                })
+                .finally(() => { sendBtn.disabled = false; });
+        }
+
+        sendBtn.addEventListener('click', send);
+        questionInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+        });
+
+        listDocs();
+    </script>
+</body>
+</html>

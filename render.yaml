@@ -1,0 +1,12 @@
+# Render Blueprint: one-command deploy
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: private-knowledge-qa
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: DOCUMENTS_PATH
+        value: /app/data/documents
